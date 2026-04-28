@@ -6,10 +6,11 @@ import com.chunkflow.backend.upload.dto.CompleteUploadResponse;
 import com.chunkflow.backend.upload.dto.InitUploadRequest;
 import com.chunkflow.backend.upload.dto.InitUploadResponse;
 import com.chunkflow.backend.upload.dto.UploadChunkResponse;
+import com.chunkflow.backend.upload.dto.UploadStatusResponse;
 import com.chunkflow.backend.upload.service.UploadService;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,6 +31,11 @@ public class UploadController {
     public InitUploadResponse init(@RequestBody InitUploadRequest request) {
         System.out.println("Request : " + request);
         return uploadService.initUpload(request);
+    }
+
+    @GetMapping("/{uploadId}/status")
+    public UploadStatusResponse getStatus(@PathVariable String uploadId) {
+        return uploadService.getUploadStatus(uploadId);
     }
 
     @PostMapping("/{uploadId}/chunk/{index}")

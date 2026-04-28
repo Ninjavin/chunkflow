@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 const BACKEND_URL = "http://localhost:8080";
+const STORAGE_KEY = "chunkflow-active-upload";
 
 export default function App() {
   const [file, setFile] = useState(null);
@@ -17,30 +18,78 @@ export default function App() {
     if (!file) return;
 
     try {
-      setStatus("Initializing upload...");
+      let uploadId;
+      let chunkSize;
+      let receivedChunks = [];
 
-      const initResponse = await fetch(`${BACKEND_URL}/upload/init`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          filename: file.name,
-          size: file.size,
-        }),
-      });
+      const savedUpload = loadSavedUpload();
 
-      if (!initResponse.ok) {
-        throw new Error(`Init failed : ${initResponse.status}`);
+      if (
+        savedUpload &&
+        savedUpload.filename === file.name &&
+        savedUpload.size === file.size
+      ) {
+        setStatus("Found previous upload. Fetching status...");
+
+        const statusResponse = await fetch(
+          `${BACKEND_URL}/upload/${savedUpload.uploadId}/status`,
+        );
+
+        if (statusResponse.ok) {
+          const statusData = await statusResponse.json();
+
+          if (statusData.status === "COMPLETED") {
+            setStatus("This file is already fully uploaded.");
+            clearSavedUpload();
+            return;
+          }
+
+          uploadId = statusData.uploadId;
+          chunkSize = statusData.chunkSize;
+          receivedChunks = statusData.receivedChunks || [];
+        } else {
+          clearSavedUpload();
+        }
       }
 
-      const initData = await initResponse.json();
-      console.log("Init Data : ", initData);
-      const { uploadId, chunkSize } = initData;
+      if (!uploadId) {
+        setStatus("Initializing upload...");
 
+        const initResponse = await fetch(`${BACKEND_URL}/upload/init`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            filename: file.name,
+            size: file.size,
+          }),
+        });
+
+        if (!initResponse.ok) {
+          throw new Error(`Init failed: ${initResponse.status}`);
+        }
+
+        const initData = await initResponse.json();
+        uploadId = initData.uploadId;
+        chunkSize = initData.chunkSize;
+        receivedChunks = [];
+
+        saveUpload({
+          uploadId,
+          filename: file.name,
+          size: file.size,
+        });
+      }
+
+      const receivedChunkSet = new Set(receivedChunks);
       const totalChunks = Math.ceil(file.size / chunkSize);
 
       for (let index = 0; index < totalChunks; index++) {
+        if (receivedChunkSet.has(index)) {
+          continue;
+        }
+
         const start = index * chunkSize;
         const end = Math.min(start + chunkSize, file.size);
         const chunk = file.slice(start, end);
@@ -51,7 +100,9 @@ export default function App() {
           `${BACKEND_URL}/upload/${uploadId}/chunk/${index}`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/octet-stream" },
+            headers: {
+              "Content-Type": "application/octet-stream",
+            },
             body: chunk,
           },
         );
@@ -65,7 +116,9 @@ export default function App() {
 
       const completeResponse = await fetch(
         `${BACKEND_URL}/upload/${uploadId}/complete`,
-        { method: "POST" },
+        {
+          method: "POST",
+        },
       );
 
       if (!completeResponse.ok) {
@@ -73,13 +126,26 @@ export default function App() {
       }
 
       const completeData = await completeResponse.json();
+      clearSavedUpload();
       setStatus(`Upload complete. Manifest: ${completeData.manifestPath}`);
-      console.log("Complete response:", completeData);
     } catch (error) {
       console.error(error);
       setStatus(error.message || "Upload failed");
     }
   };
+
+  function saveUpload(upload) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(upload));
+  }
+
+  function loadSavedUpload() {
+    const value = localStorage.getItem(STORAGE_KEY);
+    return value ? JSON.parse(value) : null;
+  }
+
+  function clearSavedUpload() {
+    localStorage.removeItem(STORAGE_KEY);
+  }
 
   return (
     <main className="app-shell">
@@ -102,7 +168,7 @@ export default function App() {
         )}
 
         <button onClick={handleFileUpload} disabled={!file}>
-          Upload
+          Upload / Resume
         </button>
 
         {status && (

@@ -15,6 +15,7 @@ import com.chunkflow.backend.upload.dto.CompleteUploadResponse;
 import com.chunkflow.backend.upload.dto.InitUploadRequest;
 import com.chunkflow.backend.upload.dto.InitUploadResponse;
 import com.chunkflow.backend.upload.dto.UploadChunkResponse;
+import com.chunkflow.backend.upload.dto.UploadStatusResponse;
 import com.chunkflow.backend.upload.model.ChunkMetadata;
 import com.chunkflow.backend.upload.model.UploadManifest;
 import com.chunkflow.backend.upload.model.UploadSession;
@@ -45,6 +46,22 @@ public class UploadService {
         uploadStorage.createSession(session);
 
         return new InitUploadResponse(uploadId, chunkSize);
+    }
+
+    public UploadStatusResponse getUploadStatus(String uploadId) {
+        UploadSession session = uploadStorage.getSession(uploadId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Upload session not found!"));
+
+        return new UploadStatusResponse(
+                session.getUploadId(),
+                session.getFilename(),
+                session.getSize(),
+                session.getChunkSize(),
+                session.getTotalChunks(),
+                session.getStatus().name(),
+                session.getReceivedChunks(),
+                session.getCreatedAt(),
+                session.getCompletedAt());
     }
 
     public UploadChunkResponse storeChunk(String uploadId, int index, byte[] bytes) {
