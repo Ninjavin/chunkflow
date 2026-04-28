@@ -1,5 +1,8 @@
 package com.chunkflow.backend.upload.service;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -144,6 +147,47 @@ public class UploadService {
 
         return new CompleteUploadResponse(uploadId, "COMPLETED", session.getTotalChunks(), chunkMetadata.size(),
                 manifestPath);
+    }
+
+    public UploadManifest getManifest(String uploadId) {
+        UploadSession session = uploadStorage.getSession(uploadId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Upload session not found!"));
+
+        if (session.getStatus() != UploadStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload is not completed yet!");
+        }
+
+        return uploadStorage.getManifest(uploadId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Manifest not found!"));
+    }
+
+    public byte[] downloadFile(String uploadId) {
+        UploadSession session = uploadStorage.getSession(uploadId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Upload session not found!"));
+
+        if (session.getStatus() != UploadStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upload is not completed yet!");
+        }
+
+        UploadManifest manifest = uploadStorage.getManifest(uploadId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Manifest not found!"));
+
+        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+            for (ChunkMetadata chunk : manifest.getChunks()) {
+                byte[] chunkBytes = uploadStorage.readChunk(uploadId, chunk.getIndex());
+                outputStream.write(chunkBytes);
+            }
+            return outputStream.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to assemble download", e);
+        }
+    }
+
+    public String getDownloadFilename(String uploadId) {
+        UploadSession session = uploadStorage.getSession(uploadId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Upload session not found!"));
+
+        return session.getFilename();
     }
 
     private void validateInitRequest(InitUploadRequest request) {

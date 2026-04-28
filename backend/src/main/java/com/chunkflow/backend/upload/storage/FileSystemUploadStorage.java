@@ -110,6 +110,30 @@ public class FileSystemUploadStorage implements UploadStorage {
         }
     }
 
+    @Override
+    public Optional<UploadManifest> getManifest(String uploadId) {
+        Path manifestPath = manifestPath(uploadId);
+        if (!Files.exists(manifestPath)) {
+            return Optional.empty();
+        }
+
+        try {
+            return Optional.of(objectMapper.readValue(manifestPath.toFile(), UploadManifest.class));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read manifest", e);
+        }
+
+    }
+
+    @Override
+    public byte[] readChunk(String uploadId, int index) {
+        try {
+            return Files.readAllBytes(chunkPath(uploadId, index));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read chunk", e);
+        }
+    }
+
     private ChunkMetadata toChunkMetadata(String uploadId, Path path) {
         try {
             return new ChunkMetadata(

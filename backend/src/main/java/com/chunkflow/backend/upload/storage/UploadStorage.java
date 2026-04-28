@@ -21,4 +21,8 @@ public interface UploadStorage {
     List<ChunkMetadata> listChunks(String uploadId);
 
     String writeManifest(String uploadId, UploadManifest manifest);
+
+    Optional<UploadManifest> getManifest(String uploadId);
+
+    byte[] readChunk(String uploadId, int index);
 }

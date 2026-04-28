@@ -2,6 +2,7 @@ import { useState } from "react";
 
 const BACKEND_URL = "http://localhost:8080";
 const STORAGE_KEY = "chunkflow-active-upload";
+const COMPLETED_KEY = "chunkflow-last-completed-upload";
 
 export default function App() {
   const [file, setFile] = useState(null);
@@ -39,6 +40,10 @@ export default function App() {
           const statusData = await statusResponse.json();
 
           if (statusData.status === "COMPLETED") {
+            saveCompletedUpload({
+              uploadId: statusData.uploadId,
+              filename: statusData.filename,
+            });
             setStatus("This file is already fully uploaded.");
             clearSavedUpload();
             return;
@@ -127,11 +132,38 @@ export default function App() {
 
       const completeData = await completeResponse.json();
       clearSavedUpload();
+      saveCompletedUpload({
+        uploadId,
+        filename: file.name,
+      });
       setStatus(`Upload complete. Manifest: ${completeData.manifestPath}`);
     } catch (error) {
       console.error(error);
       setStatus(error.message || "Upload failed");
     }
+  };
+
+  const handleDownload = () => {
+    const completed = loadCompletedUpload();
+    if (!completed) {
+      setStatus("No completed upload available to download.");
+      return;
+    }
+
+    window.open(`${BACKEND_URL}/download/${completed.uploadId}/file`, "_blank");
+  };
+
+  const handleManifest = () => {
+    const completed = loadCompletedUpload();
+    if (!completed) {
+      setStatus("No completed upload available to inspect.");
+      return;
+    }
+
+    window.open(
+      `${BACKEND_URL}/download/${completed.uploadId}/manifest`,
+      "_blank",
+    );
   };
 
   function saveUpload(upload) {
@@ -145,6 +177,15 @@ export default function App() {
 
   function clearSavedUpload() {
     localStorage.removeItem(STORAGE_KEY);
+  }
+
+  function saveCompletedUpload(upload) {
+    localStorage.setItem(COMPLETED_KEY, JSON.stringify(upload));
+  }
+
+  function loadCompletedUpload() {
+    const value = localStorage.getItem(COMPLETED_KEY);
+    return value ? JSON.parse(value) : null;
   }
 
   return (
@@ -169,6 +210,14 @@ export default function App() {
 
         <button onClick={handleFileUpload} disabled={!file}>
           Upload / Resume
+        </button>
+
+        <button onClick={handleManifest} style={{ marginLeft: "1rem" }}>
+          View Manifest
+        </button>
+
+        <button onClick={handleDownload} style={{ marginLeft: "1rem" }}>
+          Download File
         </button>
 
         {status && (
