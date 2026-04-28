@@ -20,8 +20,20 @@ cd backend
 mvn spring-boot:run
 ```
 
-## Docker
+## Docker Dev
 
 ```bash
-docker compose up --build
+docker compose -f docker-compose.dev.yml up --build
 ```
+
+Frontend: `http://localhost:5173`
+Backend: `http://localhost:8080`
+
+## Docker Production
+
+```bash
+docker compose -f docker-compose.prod.yml up --build
+```
+
+Frontend: `http://localhost:4173`
+Backend: `http://localhost:8080`

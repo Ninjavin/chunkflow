@@ -2,13 +2,15 @@ services:
   backend:
     build:
       context: ./backend
+      target: prod
     ports:
       - "8080:8080"
 
   frontend:
     build:
       context: ./frontend
+      target: prod
     ports:
-      - "5173:5173"
+      - "4173:80"
     depends_on:
       - backend

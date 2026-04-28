@@ -1,4 +1,4 @@
-FROM maven:3.9.9-eclipse-temurin-17 AS build
+FROM maven:3.9.9-eclipse-temurin-17 AS deps
 
 WORKDIR /app
 
@@ -6,11 +6,21 @@ COPY pom.xml ./
 
 RUN mvn dependency:go-offline
 
+FROM deps AS dev
+
+COPY src ./src
+
+EXPOSE 8080
+
+CMD ["mvn", "spring-boot:run"]
+
+FROM deps AS build
+
 COPY src ./src
 
 RUN mvn clean package -DskipTests
 
-FROM eclipse-temurin:17-jre-jammy
+FROM eclipse-temurin:17-jre-jammy AS prod
 
 WORKDIR /app
 
